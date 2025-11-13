@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  username  String   @unique  // Добавляем уникальное поле username
+  password  String
+  name      String
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Связи
+  createdFranchises Franchise[] @relation("FranchiseCreator")
+  createdForms      FranchiseForm[] @relation("FormCreator")
+  calculations      CalculationHistory[]
+  applications      FranchiseApplication[]
+  favorites         UserFranchiseFavorite[]
+
+  @@map("users")
+}
+
+model UserFranchiseFavorite {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  franchiseId Int
+  user        User      @relation(fields: [userId], references: [id])
+  franchise   Franchise @relation(fields: [franchiseId], references: [id])
+
+  @@unique([userId, franchiseId])
+  @@map("user_franchise_favorites")
+}
+
+model Franchise {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  images      Json?    // Храним массив как JSON
+  investment  Float   // Сумма инвестиций
+  format      String    // Формат точки
+  conditions  String    // Условия франшизы
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Связи
+  creatorId   Int
+  creator     User      @relation("FranchiseCreator", fields: [creatorId], references: [id])
+  forms       FranchiseForm[]
+  applications FranchiseApplication[]
+  favorites   UserFranchiseFavorite[]
+
+  @@map("franchises")
+}
+
+model FranchiseForm {
+  id          Int       @id @default(autoincrement())
+  name        String
+  fileUrl     String?   // URL к Excel файлу
+  franchiseId Int
+  creatorId   Int
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Связи
+  franchise   Franchise @relation(fields: [franchiseId], references: [id])
+  creator     User      @relation("FormCreator", fields: [creatorId], references: [id])
+  fields      FormField[]
+  calculations CalculationHistory[]
+
+  @@map("franchise_forms")
+}
+
+model FormField {
+  id        Int     @id @default(autoincrement())
+  name      String  // Название поля (например, "Сумма инвестиций")
+  cell      String  // Ячейка в Excel (например, "A1")
+  formId    Int
+  form      FranchiseForm @relation(fields: [formId], references: [id])
+
+  @@map("form_fields")
+}
+
+model CalculationHistory {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  formId    Int
+  data      Json     // Данные, введенные пользователем
+  result    String?  // Результат расчета
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  form      FranchiseForm @relation(fields: [formId], references: [id])
+
+  @@map("calculation_history")
+}
+
+model FranchiseApplication {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  franchiseId Int
+  status      ApplicationStatus @default(PENDING)
+  message     String?   // Сообщение от модератора
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id])
+  franchise   Franchise @relation(fields: [franchiseId], references: [id])
+
+  @@map("franchise_applications")
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
